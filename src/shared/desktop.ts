@@ -9,6 +9,17 @@ export interface CloudStreamEvent { event: string; id?: string; data?: unknown }
 export interface DeviceAuthorizationStart { verificationUrl: string; userCode: string; expiresAt: string }
 export type DeviceAuthorizationStatus = "idle" | "pending" | "authorized" | "denied" | "expired" | "error";
 
+/** Permission Wallet gateway connection. The owner token stays in the main process. */
+export interface WalletConnectionStatus { configured: boolean; url?: string }
+export interface WalletConnectionInput { url: string; ownerToken: string }
+export interface WalletAttachmentSummary { name: string; sha256: string; size: number }
+export interface WalletApprovalRecord {
+  id: string; agent_id: string; agent_name?: string; runta_agent_id?: string | null; task_id: string; action: string; action_digest: string;
+  summary: { to: string; subject: string; body: string; attachments: WalletAttachmentSummary[] };
+  reason: string; status: "pending" | "approved" | "denied" | "consumed" | "expired" | "revoked"; created_at: string; decided_at?: string | null; note?: string | null;
+}
+export interface WalletApprovalDecision { approvalId: string; decision: "approve" | "deny"; note?: string }
+
 export interface DesktopBridge {
   getVersion(): Promise<string>;
   openExternal(url: string): Promise<void>;
@@ -19,4 +30,10 @@ export interface DesktopBridge {
   attachments: { choose(): Promise<SelectedAttachment[]>; addImage(image: AttachmentContent): Promise<SelectedAttachment>; read(id: string): Promise<AttachmentContent> };
   notifications: { show(notification: DesktopNotification): Promise<boolean>; setBadge(count: number): Promise<void> };
   deepLinks: { onOpenAgent(listener: (agentId: string) => void): () => void };
+  wallet?: {
+    status(): Promise<WalletConnectionStatus>;
+    configure(input: WalletConnectionInput | null): Promise<WalletConnectionStatus>;
+    listApprovals(runtaAgentId: string): Promise<WalletApprovalRecord[]>;
+    respond(decision: WalletApprovalDecision): Promise<WalletApprovalRecord>;
+  };
 }

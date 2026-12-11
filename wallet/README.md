@@ -4,7 +4,7 @@
 
 A trusted gateway outside the agent runtime that holds every agent's identity, scoped grants, exact-action approvals, mailbox, and audit trail. Agents act only through it. Because authority lives outside the runtime, restoring or forking a Runta checkpoint cannot bring back a grant the owner has revoked.
 
-This folder is a self-contained slice of the design in [`../Runta-Permission-Wallet.md`](../Runta-Permission-Wallet.md). It is an **Errand-compatible prototype** and not merged into the Electron app.
+This folder is a self-contained slice of the design in [`../Runta-Permission-Wallet.md`](../Runta-Permission-Wallet.md). Errand connects to it for approvals (see [Errand integration](#errand-integration)); the full wallet UI is the gateway's own web page.
 
 ## Run it
 
@@ -13,7 +13,7 @@ Python ≥ 3.9. No third-party packages are needed, except `runta-sdk` for the l
 ```bash
 cd wallet
 
-# 1. Invariant tests (27 tests, ~7 s)
+# 1. Invariant tests (29 tests, ~7 s)
 python3 -m unittest discover -s tests -t .
 
 # 2. WalletBench, scripted, configs A/B/C
@@ -21,6 +21,7 @@ python3 -m walletbench.runner --out walletbench/results/scripted.json
 
 # 3. Local walkthrough: gateway + owner UI + agent CLI, no Runta account
 python3 -m walletbench.local_demo            # prints a sign-in link for the UI
+                                              # add --link-runta-agent <Errand agent id> to see approvals in Errand
 
 # 4. Live on Runta: real runtimes, checkpoint, restore, fork, egress policy
 pip install 'runta-sdk>=0.2.8,<0.3'
@@ -33,7 +34,8 @@ python3 -m walletbench.runta_demo [--rotate-on-restore] [--keep]
 | Piece | Status |
 |---|---|
 | Gateway: identity, grants, approvals, revocation, expiry, delegation, mailbox, audit | **Real.** SQLite, transactional; `runta_wallet/` |
-| Owner UI (Wallet · Approvals · Mailbox · Audit) | **Real**, served by the gateway at `/`. Standalone web page, not inside the Errand Electron app |
+| Owner UI (Wallet · Approvals · Mailbox · Audit) | **Real**, served by the gateway at `/`. Standalone web page |
+| Errand approvals | **Real.** Errand's existing approval card (agent details) lists and answers Wallet approvals for linked agents. Unit-tested; not yet exercised end-to-end in a signed-in Errand build |
 | Agent CLI `wallet` | **Real.** One stdlib file, uploaded into each runtime |
 | `runta_demo.py`: runtimes, checkpoint, restore, fork, egress allowlist, gateway hosted in a runtime behind HTTP ingress | **Real Runta calls**, but **not yet executed against Runta**: this machine had no Runta credentials. The tested part is the orchestration, against an SDK test double (`tests/test_runta_demo_double.py`, which passes 16/16 checks). Run it with a token and commit the JSON report it writes |
 | Nova in the live demo | Scripted counterpart driven from the laptop with its own agent credential. Atlas's actions execute inside its Runta runtime |
@@ -41,6 +43,14 @@ python3 -m walletbench.runta_demo [--rotate-on-restore] [--keep]
 | Live LLM trials (A/B/C with a model) | **Not built.** |
 | Harbor integration | **Not built.** Tasks are plain Python, not Harbor task directories |
 | Mail | Internal mailbox (`*@agents.local`) only. No SMTP, no real addresses. All data is synthetic |
+
+## Errand integration
+
+Errand already had an approval card and an `ApprovalRequest` contract, but no backend behind it: `respondToApproval` threw "requires the Cloud Agents approval contract". The Wallet now fills that slot:
+
+- **Main process** (`electron/main/wallet.ts`) stores the gateway URL and owner token encrypted with `safeStorage` (`wallet-credentials.bin`). It exposes four typed IPC calls (`wallet:status`, `wallet:configure`, `wallet:approvals:list`, `wallet:approvals:respond`). It validates every input, disables redirects, and requires HTTPS except on loopback. The owner token never crosses the preload bridge.
+- **Renderer**: `RuntaCloudAgentsClient.listApprovalRequests` / `respondToApproval` map Wallet approvals onto the existing card ("Allow once" approves that exact action). The open conversation polls every 5 s. A gateway outage yields no approvals rather than breaking the conversation; **Settings → Permission Wallet** shows connection state and errors.
+- **Linking**: a Wallet identity acts for one Cloud Agent: `POST /v1/owner/agents/{id}/link {"runta_agent_id": "<Errand agent id>"}`, or `create_agent(..., runta_agent_id)`. `python3 -m walletbench.local_demo --link-runta-agent <id>` does this for Atlas.
 
 ## How it works
 

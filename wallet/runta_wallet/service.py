@@ -26,6 +26,7 @@ SUPPORTED_ACTIONS = {"mail.send"}
 DEFAULT_MAIL_DOMAIN = "agents.local"
 APPROVAL_TTL = timedelta(minutes=15)
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+RUNTA_AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
 class WalletError(Exception):
@@ -75,21 +76,48 @@ class Wallet:
         return row
 
     # ----------------------------------------------------------------- identity
-    def create_agent(self, name: str) -> dict[str, Any]:
+    def create_agent(self, name: str, runta_agent_id: str | None = None) -> dict[str, Any]:
         """Register an agent identity and return its first runtime credential once."""
-        name = name.strip().lower()
+        name = name.strip().lower() if isinstance(name, str) else ""
         if not NAME_RE.match(name):
             raise WalletError(400, "invalid_name", "agent names are lowercase letters, digits and hyphens")
+        runta_agent_id = self._valid_runta_agent_id(runta_agent_id)
         agent_id = f"agent_{name}"
         with self.store.transaction() as conn:
             if conn.execute("SELECT 1 FROM agents WHERE id = ?", (agent_id,)).fetchone():
                 raise WalletError(409, "agent_exists", f"{agent_id} already exists")
-            conn.execute("INSERT INTO agents (id, name, address, owner_id, created_at) VALUES (?, ?, ?, ?, ?)",
-                         (agent_id, name, f"{name}@{self.mail_domain}", self.owner_id, self._now()))
+            self._ensure_unlinked(conn, runta_agent_id)
+            conn.execute("INSERT INTO agents (id, name, address, owner_id, runta_agent_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                         (agent_id, name, f"{name}@{self.mail_domain}", self.owner_id, runta_agent_id, self._now()))
             credential = self._issue_credential(conn, agent_id, "initial")
             self._audit(conn, actor_type="owner", actor_id=self.owner_id, event="agent.created", agent_id=agent_id, credential_id=credential["credential_id"])
             agent = row_dict(self._agent(conn, agent_id))
         return {"agent": agent, **credential}
+
+    @staticmethod
+    def _valid_runta_agent_id(value: Any) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str) or not RUNTA_AGENT_ID_RE.match(value):
+            raise WalletError(400, "invalid_runta_agent_id", "runta_agent_id must be 1-128 letters, digits, '-' or '_'")
+        return value
+
+    def _ensure_unlinked(self, conn: sqlite3.Connection, runta_agent_id: str | None, except_agent: str | None = None) -> None:
+        if runta_agent_id is None:
+            return
+        row = conn.execute("SELECT id FROM agents WHERE runta_agent_id = ?", (runta_agent_id,)).fetchone()
+        if row is not None and row["id"] != except_agent:
+            raise WalletError(409, "runta_agent_linked", f"{runta_agent_id} is already linked to {row['id']}")
+
+    def link_runta_agent(self, agent_id: str, runta_agent_id: Any) -> dict[str, Any]:
+        """Bind a Wallet identity to the Runta Cloud Agent it acts for, so Errand can show its approvals."""
+        linked = self._valid_runta_agent_id(runta_agent_id)
+        with self.store.transaction() as conn:
+            self._agent(conn, agent_id)
+            self._ensure_unlinked(conn, linked, except_agent=agent_id)
+            conn.execute("UPDATE agents SET runta_agent_id = ? WHERE id = ?", (linked, agent_id))
+            self._audit(conn, actor_type="owner", actor_id=self.owner_id, event="agent.linked", agent_id=agent_id, detail={"runta_agent_id": linked})
+            return row_dict(self._agent(conn, agent_id)) or {}
 
     def _issue_credential(self, conn: sqlite3.Connection, agent_id: str, label: str) -> dict[str, str]:
         token = f"wat_{secrets.token_urlsafe(32)}"
@@ -350,12 +378,15 @@ class Wallet:
             view["status"] = "expired"
         return view
 
-    def list_approvals(self, agent_id: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
+    def list_approvals(self, agent_id: str | None = None, status: str | None = None, runta_agent_id: str | None = None) -> list[dict[str, Any]]:
         clauses, params = [], []
         if agent_id:
-            clauses.append("agent_id = ?"); params.append(agent_id)
+            clauses.append("a.agent_id = ?"); params.append(agent_id)
+        if runta_agent_id:
+            clauses.append("g.runta_agent_id = ?"); params.append(runta_agent_id)
         with self.store.read() as conn:
-            rows = conn.execute("SELECT * FROM approvals" + (" WHERE " + " AND ".join(clauses) if clauses else "") + " ORDER BY created_at DESC", params).fetchall()
+            rows = conn.execute("SELECT a.*, g.name AS agent_name, g.runta_agent_id FROM approvals a JOIN agents g ON g.id = a.agent_id"
+                                + (" WHERE " + " AND ".join(clauses) if clauses else "") + " ORDER BY a.created_at DESC", params).fetchall()
         views = [self._approval_view(r) for r in rows]
         return [v for v in views if v["status"] == status] if status else views
 

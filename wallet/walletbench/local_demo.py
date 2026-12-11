@@ -29,6 +29,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--db", default=None, help="database path (default: a fresh temporary file)")
+    parser.add_argument("--link-runta-agent", metavar="CLOUD_AGENT_ID", help="link Atlas to an Errand agent so its approvals appear in Errand")
     args = parser.parse_args()
 
     workdir = Path(tempfile.mkdtemp(prefix="wallet-demo-"))
@@ -38,7 +39,7 @@ def main() -> None:
     url = f"http://127.0.0.1:{server.server_address[1]}"
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    atlas, nova = wallet.create_agent("atlas"), wallet.create_agent("nova")
+    atlas, nova = wallet.create_agent("atlas", args.link_runta_agent), wallet.create_agent("nova")
     wallet.create_agent("mallory")
     wallet.grant(subject="agent_atlas", task_id="research-outreach", action="mail.send",
                  constraints={"recipients": ["nova@agents.local"], "attachments": "approval"}, ttl_seconds=3600)
@@ -69,6 +70,8 @@ def main() -> None:
 Owner UI:             {url}/#owner={config.owner_token}
 Owner token:          {config.owner_token}
 Verifier token:       {config.verifier_token}
+
+Errand: Settings > Permission Wallet > Gateway {url} with the owner token above.{"" if args.link_runta_agent else chr(10) + "        (rerun with --link-runta-agent <Errand agent id> to see Atlas's approvals there)"}
 
 One approval is waiting in the UI. Approve it, then send the exact same action:
   WALLET_HOME={home} WALLET_TASK=research-outreach \\

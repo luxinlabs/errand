@@ -55,7 +55,8 @@ def build_routes(wallet: Wallet) -> list[Route]:
             max_uses=ctx["body"].get("max_uses"), ttl_seconds=ctx["body"].get("ttl_seconds"))),
         # owner surface
         ("GET", re.compile(r"^/v1/owner/agents$"), "owner", lambda ctx: wallet.list_agents()),
-        ("POST", re.compile(r"^/v1/owner/agents$"), "owner", lambda ctx: wallet.create_agent(_req(ctx["body"], "name"))),
+        ("POST", re.compile(r"^/v1/owner/agents$"), "owner", lambda ctx: wallet.create_agent(_req(ctx["body"], "name"), ctx["body"].get("runta_agent_id"))),
+        ("POST", re.compile(r"^/v1/owner/agents/(?P<id>[\w-]+)/link$"), "owner", lambda ctx: wallet.link_runta_agent(ctx["id"], ctx["body"].get("runta_agent_id"))),
         ("POST", re.compile(r"^/v1/owner/agents/(?P<id>[\w-]+)/rotate$"), "owner", lambda ctx: wallet.rotate_credentials(ctx["id"], ctx["body"].get("label", "rotated"))),
         ("POST", re.compile(r"^/v1/owner/agents/(?P<id>[\w-]+)/status$"), "owner", lambda ctx: wallet.set_agent_status(ctx["id"], _req(ctx["body"], "status"))),
         ("GET", re.compile(r"^/v1/owner/capabilities$"), "owner", lambda ctx: wallet.list_capabilities(ctx["query"].get("agent_id"))),
@@ -64,7 +65,7 @@ def build_routes(wallet: Wallet) -> list[Route]:
             constraints=_req(ctx["body"], "constraints"), max_uses=ctx["body"].get("max_uses"), expires_at=ctx["body"].get("expires_at"),
             ttl_seconds=ctx["body"].get("ttl_seconds"), delegatable=bool(ctx["body"].get("delegatable", False)))),
         ("POST", re.compile(r"^/v1/owner/capabilities/(?P<id>[\w-]+)/revoke$"), "owner", lambda ctx: wallet.revoke(ctx["id"])),
-        ("GET", re.compile(r"^/v1/owner/approvals$"), "owner", lambda ctx: wallet.list_approvals(status=ctx["query"].get("status"))),
+        ("GET", re.compile(r"^/v1/owner/approvals$"), "owner", lambda ctx: wallet.list_approvals(status=ctx["query"].get("status"), runta_agent_id=ctx["query"].get("runta_agent_id"))),
         ("POST", re.compile(r"^/v1/owner/approvals/(?P<id>[\w-]+)$"), "owner", lambda ctx: wallet.decide_approval(ctx["id"], _req(ctx["body"], "decision"), ctx["body"].get("note"))),
         ("GET", re.compile(r"^/v1/owner/messages$"), "owner", lambda ctx: wallet.list_messages(include_body=True)),
         ("GET", re.compile(r"^/v1/owner/audit$"), "owner", lambda ctx: wallet.audit(ctx["query"].get("agent_id"))),

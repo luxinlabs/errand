@@ -34,6 +34,12 @@ const bridge: DesktopBridge = {
     show: (notification) => ipcRenderer.invoke("notifications:show", notification),
     setBadge: (count) => ipcRenderer.invoke("notifications:setBadge", count),
   },
+  wallet: {
+    status: () => ipcRenderer.invoke("wallet:status"),
+    configure: (input) => ipcRenderer.invoke("wallet:configure", input),
+    listApprovals: (runtaAgentId) => ipcRenderer.invoke("wallet:approvals:list", runtaAgentId),
+    respond: (decision) => ipcRenderer.invoke("wallet:approvals:respond", decision),
+  },
   deepLinks: {
     onOpenAgent: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, agentId: string) => listener(agentId);

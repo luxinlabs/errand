@@ -28,6 +28,28 @@ it("saves a custom prompt, reads it back on reopen, and restores the default", a
   expect(stored.systemPrompt).toBeUndefined();
 });
 
+it("connects a Permission Wallet without keeping the owner token in the form", async () => {
+  const configure = vi.fn(async (input: { url: string; ownerToken: string } | null) => {
+    if (input?.ownerToken === "wot_bad_token_1234567") throw new Error("Error invoking remote method 'wallet:configure': Error: Wallet owner token was rejected");
+    return input ? { configured: true, url: input.url } : { configured: false };
+  });
+  window.runtaCrew = { settings: { get: async () => ({ endpoint: "https://api.runta.com", theme: "light", notifications: true }), set: async (value: AppSettings) => value },
+    wallet: { status: async () => ({ configured: false }), configure } } as unknown as DesktopBridge;
+  const user = userEvent.setup();
+  render(<SettingsDialog onClose={() => undefined} />);
+  await user.type(await screen.findByLabelText("Gateway"), "https://wallet.example.com");
+  await user.type(screen.getByLabelText("Wallet owner token"), "wot_bad_token_1234567");
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/^Wallet owner token was rejected$/);
+  await user.clear(screen.getByLabelText("Wallet owner token"));
+  await user.type(screen.getByLabelText("Wallet owner token"), "wot_good_token_123456");
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+  expect(await screen.findByText(/Connected to https:\/\/wallet.example.com/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Wallet owner token")).toHaveValue("");
+  await user.click(screen.getByRole("button", { name: "Disconnect" }));
+  expect(configure).toHaveBeenLastCalledWith(null);
+});
+
 it("keeps unsaved text and reports a settings write failure", async () => {
   window.runtaCrew = { settings: { get: async () => ({ endpoint: "https://api.runta.com", theme: "light", notifications: true }), set: async () => { throw new Error("Disk is full"); } } } as unknown as DesktopBridge;
   const user = userEvent.setup();

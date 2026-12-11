@@ -9,12 +9,24 @@ import { DEFAULT_RUNTA_API_URL, DEFAULT_RUNTA_DASHBOARD_URL, deviceAuthorization
 import { cloudRunEventsPath } from "../../src/shared/cloudStreamPath";
 import { isTrustedVncRenderer, VncOriginGrants, type VncOriginContext } from "./vncOrigin";
 import { AGENT_LINK_SCHEMES, APP_DISPLAY_NAME, STORAGE_APPLICATION_NAME, agentIdFromDeepLink, nativeEnvironmentValue, storageDirectory } from "./appBranding";
+import { parseWalletConnection, WalletBroker, type WalletConnection } from "./wallet";
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL ?? process.env.VITE_DEV_SERVER_URL;
 const isDev = Boolean(devServerUrl);
 const expectedRendererUrl = isDev && devServerUrl ? new URL(devServerUrl).href : pathToFileURL(join(__dirname, "../renderer/index.html")).href;
 const credentialFile = () => join(app.getPath("userData"), "credentials.bin");
 const settingsFile = () => join(app.getPath("userData"), "settings.json");
+const walletCredentialFile = () => join(app.getPath("userData"), "wallet-credentials.bin");
+function loadWalletConnection(): WalletConnection | undefined {
+  if (!existsSync(walletCredentialFile()) || !safeStorage.isEncryptionAvailable()) return;
+  try { return parseWalletConnection(JSON.parse(safeStorage.decryptString(readFileSync(walletCredentialFile()))) as unknown); } catch { return; }
+}
+function saveWalletConnection(connection: WalletConnection | undefined) {
+  if (!connection) { if (existsSync(walletCredentialFile())) rmSync(walletCredentialFile()); return; }
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("OS credential encryption is unavailable");
+  writeFileSync(walletCredentialFile(), safeStorage.encryptString(JSON.stringify(connection)), { mode: 0o600 });
+}
+const walletBroker = new WalletBroker((url, init) => net.fetch(url, init), loadWalletConnection, saveWalletConnection);
 const defaultSettings: AppSettings = { endpoint: DEFAULT_RUNTA_API_URL, dashboardUrl: DEFAULT_RUNTA_DASHBOARD_URL, theme: "light", notifications: true };
 let settings: AppSettings = defaultSettings;
 let authorizationStatus: DeviceAuthorizationStatus = "idle";
@@ -317,7 +329,11 @@ ipcMain.handle("attachments:read", (_event, id: unknown) => {
   if (size > 25 * 1024 * 1024) throw new Error("Attachment exceeds 25 MB");
   return { name: basename(path), mediaType: mediaTypeForPath(path), base64: readFileSync(path).toString("base64") };
 });
-ipcMain.handle("notifications:show", (event, value: { title?: unknown; body?: unknown }) => {
+ipcMain.handle("wallet:status", () => walletBroker.status());
+ipcMain.handle("wallet:configure", (_event, input: unknown) => walletBroker.configure(input));
+ipcMain.handle("wallet:approvals:list", (_event, runtaAgentId: unknown) => walletBroker.listApprovals(runtaAgentId));
+ipcMain.handle("wallet:approvals:respond", (_event, decision: unknown) => walletBroker.respond(decision));
+ipcMain.handle("notifications:show",(event, value: { title?: unknown; body?: unknown }) => {
   const title = typeof value?.title === "string" ? value.title.slice(0, 120) : "";
   const body = typeof value?.body === "string" ? value.body.slice(0, 500) : "";
   const sourceWindow = BrowserWindow.fromWebContents(event.sender);

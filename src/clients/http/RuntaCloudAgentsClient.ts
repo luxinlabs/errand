@@ -2,6 +2,7 @@ import { agentSystemPrompt } from "@/domain/agentPrompt";
 import type { CloudAgentsClient } from "@/domain/CloudAgentsClient";
 import { CrewError, type ActivityEvent, type Agent, type ApprovalRequest, type Attachment, type CloudComputer, type CloudComputerSession, type ConversationEvent, type CreateAgentInput, type Message, type ModelProviderCatalog, type RespondApprovalInput, type SendMessageInput, type Subscription, type UpdateAgentInput } from "@/domain/types";
 import type { CloudRequest, CloudStreamEvent } from "@/shared/desktop";
+import { walletApprovalToRequest } from "./walletApprovals";
 
 interface RuntaAgent { id: string; runtime_id: string; name: string; status: string; created_at_unix_seconds: number; updated_at_unix_seconds: number; latest_reply?: { run_id: string; text: string; created_at?: string | null; updated_at?: string | null } | null }
 interface RuntaRun { id: string; agent_id: string; status: string; prompt?: string | null; result?: string | null; error?: string | null; stop_reason?: string | null; dsh_session_id?: string | null; created_at?: string | null; updated_at?: string | null }
@@ -17,6 +18,7 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const status = (value: string): Agent["status"] => value === "running" ? "idle" : value === "pending" ? "working" : "offline";
 const terminalRunStatuses = new Set(["finished", "failed", "cancelled"]);
 const RUN_FALLBACK_REFRESH_MS = 30_000;
+const APPROVAL_REFRESH_MS = 5_000;
 const AGENT_READY_TIMEOUT_MS = 30_000;
 const AGENT_READY_POLL_MS = 100;
 const LEGACY_INITIAL_MESSAGE = "Introduce yourself briefly to the user. Do not use tools or ask a question.";
@@ -463,12 +465,41 @@ export class RuntaCloudAgentsClient implements CloudAgentsClient {
     const refreshWhenActive = () => { if (document.visibilityState !== "hidden" && navigator.onLine) void poll(); };
     const onVisibilityChange = () => { if (document.visibilityState === "visible") refreshWhenActive(); };
     const refreshListeners = this.conversationRefreshListeners.get(id) ?? new Set<() => void>(); refreshListeners.add(refreshWhenActive); this.conversationRefreshListeners.set(id, refreshListeners);
+    const approvalSignatures = new Map<string, string>(); let approvalsPolling = false;
+    const pollApprovals = async () => {
+      if (approvalsPolling || !window.runtaCrew?.wallet || document.visibilityState === "hidden") return;
+      approvalsPolling = true;
+      try {
+        for (const approval of await this.listApprovalRequests(agentId)) {
+          const signature = `${approval.status}\u0000${approval.responseNote ?? ""}`;
+          if (approvalSignatures.get(approval.id) === signature) continue;
+          approvalSignatures.set(approval.id, signature);
+          listener({ type: "approval.updated", approval });
+        }
+      } finally { approvalsPolling = false; }
+    };
+    const approvalTimer = window.runtaCrew?.wallet ? window.setInterval(() => void pollApprovals(), APPROVAL_REFRESH_MS) : undefined;
     void poll(); const timer = window.setInterval(refreshWhenActive, RUN_FALLBACK_REFRESH_MS);
     window.addEventListener("focus", refreshWhenActive); window.addEventListener("online", refreshWhenActive); document.addEventListener("visibilitychange", onVisibilityChange);
-    return { unsubscribe: () => { window.clearInterval(timer); window.removeEventListener("focus", refreshWhenActive); window.removeEventListener("online", refreshWhenActive); document.removeEventListener("visibilitychange", onVisibilityChange); refreshListeners.delete(refreshWhenActive); if (refreshListeners.size === 0) this.conversationRefreshListeners.delete(id); for (const unsubscribe of streams.values()) unsubscribe(); streams.clear(); assistantStreams.clear(); streamRunUpdates.clear(); } };
+    return { unsubscribe: () => { window.clearInterval(timer); if (approvalTimer !== undefined) window.clearInterval(approvalTimer);window.removeEventListener("focus", refreshWhenActive); window.removeEventListener("online", refreshWhenActive); document.removeEventListener("visibilitychange", onVisibilityChange); refreshListeners.delete(refreshWhenActive); if (refreshListeners.size === 0) this.conversationRefreshListeners.delete(id); for (const unsubscribe of streams.values()) unsubscribe(); streams.clear(); assistantStreams.clear(); streamRunUpdates.clear(); } };
   }
-  async listApprovalRequests(_agentId?: string, _signal?: AbortSignal): Promise<ApprovalRequest[]> { void _agentId; void _signal; return []; }
-  async respondToApproval(_input: RespondApprovalInput, _signal?: AbortSignal): Promise<ApprovalRequest> { void _input; void _signal; throw new CrewError("contract_pending", "ACP approvals require the Cloud Agents approval contract"); }
+  // Approvals come from a connected Permission Wallet gateway; Cloud Agents has no approval contract yet.
+  async listApprovalRequests(agentId?: string, _signal?: AbortSignal): Promise<ApprovalRequest[]> {
+    void _signal;
+    const wallet = window.runtaCrew?.wallet;
+    if (!agentId || !wallet) return [];
+    try { return (await wallet.listApprovals(agentId)).map((record) => walletApprovalToRequest(record, agentId)); }
+    catch { return []; } // An unreachable gateway must not block the conversation; Settings reports the connection.
+  }
+  async respondToApproval(input: RespondApprovalInput, _signal?: AbortSignal): Promise<ApprovalRequest> {
+    void _signal;
+    const wallet = window.runtaCrew?.wallet;
+    if (!wallet) throw new CrewError("contract_pending", "Connect a Permission Wallet in Settings to answer approvals");
+    let record;
+    try { record = await wallet.respond({ approvalId: input.requestId, decision: input.decision === "allow" ? "approve" : "deny", ...(input.note?.trim() ? { note: input.note.trim() } : {}) }); }
+    catch (reason) { throw new CrewError("unknown", reason instanceof Error ? reason.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Approval failed", true); }
+    return walletApprovalToRequest(record, record.runta_agent_id ?? "");
+  }
   async getComputer(agentId: string, signal?: AbortSignal): Promise<CloudComputer> { const agent = await this.getAgent(agentId, signal); return { id: agent.computerId, agentId, runtimeName: agent.computerId, status: agent.status === "offline" ? "offline" : "online", capabilities: ["open", "takeover"] }; }
   async openComputer(agentId: string, _signal?: AbortSignal): Promise<CloudComputerSession> {
     void _signal;

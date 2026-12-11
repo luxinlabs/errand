@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS agents (
     owner_id TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active',          -- active | suspended
     policy_version INTEGER NOT NULL DEFAULT 0,
+    runta_agent_id TEXT UNIQUE,                     -- Runta Cloud Agent this identity acts for (Errand)
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS credentials (
@@ -114,6 +115,18 @@ class Store:
         self._write_lock = threading.Lock()
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        """Add columns introduced after a database was first created."""
+        def columns(table: str) -> set[str]:
+            return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if "runta_agent_id" not in columns("agents"):
+            conn.execute("ALTER TABLE agents ADD COLUMN runta_agent_id TEXT")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_runta ON agents(runta_agent_id)")
+        if "capability_id" not in columns("approvals"):
+            conn.execute("ALTER TABLE approvals ADD COLUMN capability_id TEXT")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=30, isolation_level=None, check_same_thread=False)

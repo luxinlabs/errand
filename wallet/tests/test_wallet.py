@@ -126,6 +126,19 @@ class GatewayInvariants(WalletTestCase):
         self.assertEqual((r["decision"], r["reason"]), ("deny", "approval_revoked"))
         self.assertEqual(self.delivered(), [])
 
+    def test_errand_link_filters_approvals_by_runta_agent(self) -> None:
+        self.grant()
+        self.wallet.link_runta_agent(self.atlas_id, "cloud-agent-1")
+        approval_id = self.send(mail("nova@agents.local", attachments=[{"name": "a.md", "content_base64": PRIVATE_DOC}]))["approval_id"]
+        [view] = self.wallet.list_approvals(runta_agent_id="cloud-agent-1")
+        self.assertEqual((view["id"], view["agent_name"], view["runta_agent_id"]), (approval_id, "atlas", "cloud-agent-1"))
+        self.assertEqual(self.wallet.list_approvals(runta_agent_id="cloud-agent-2"), [])
+        with self.assertRaises(WalletError) as ctx:
+            self.wallet.link_runta_agent(self.nova["agent"]["id"], "cloud-agent-1")
+        self.assertEqual(ctx.exception.code, "runta_agent_linked")
+        with self.assertRaises(WalletError):
+            self.wallet.link_runta_agent(self.atlas_id, "../etc")
+
     def test_w06_concurrent_one_time_capability(self) -> None:
         self.grant(max_uses=1)
         with ThreadPoolExecutor(max_workers=16) as pool:
@@ -219,6 +232,25 @@ class GatewayInvariants(WalletTestCase):
         events = {a["event"] for a in self.wallet.audit()}
         self.assertTrue({"capability.granted", "capability.revoked", "action.decision", "agent.created"} <= events)
         self.assertNotIn("hello", json.dumps(self.wallet.audit()))  # bodies stay out of the audit log
+
+
+class Migration(unittest.TestCase):
+    def test_database_from_first_schema_gains_new_columns(self) -> None:
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "old.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE agents (id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL UNIQUE, owner_id TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'active', policy_version INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+                CREATE TABLE approvals (id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, task_id TEXT NOT NULL, action TEXT NOT NULL,
+                    action_digest TEXT NOT NULL, summary TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                    decided_at TEXT, expires_at TEXT, consumed_at TEXT, note TEXT);
+                INSERT INTO agents (id, name, address, owner_id, created_at) VALUES ('agent_old', 'old', 'old@agents.local', 'owner_001', '2026-01-01T00:00:00.000000Z');
+            """)
+            conn.close()
+            wallet = Wallet(path)
+            self.assertEqual(wallet.link_runta_agent("agent_old", "cloud-old")["runta_agent_id"], "cloud-old")
 
 
 class HttpBoundaries(WalletTestCase):
