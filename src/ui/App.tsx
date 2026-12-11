@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { AlertCircle } from "lucide-react";
 import { RuntaCloudAgentsClient } from "@/clients/http/RuntaCloudAgentsClient";
 import { useCrewController } from "@/state/useCrewController";
+import { useShadowRun } from "@/state/useShadowRun";
 import { AgentList, type AgentAction } from "./components/AgentList";
 import { Conversation } from "./components/Conversation";
 import { DetailPanel } from "./components/DetailPanel";
@@ -48,6 +49,8 @@ export function App() {
   const [authReady, setAuthReady] = useState(false); const [signedIn, setSignedIn] = useState(false); const [authPending, setAuthPending] = useState(false); const [authError, setAuthError] = useState<string>(); const [userName, setUserName] = useState(""); const [userEmail, setUserEmail] = useState("");
   const [client, setClient] = useState<RuntaCloudAgentsClient>(() => new RuntaCloudAgentsClient()); const crew = useCrewController(client, signedIn);
   const refreshModelProviders = crew.refreshModelProviders;
+  const crewSend = crew.sendMessage; const crewSelectedAgentId = crew.selectedAgentId;
+  const shadow = useShadowRun({ onDelivered: async (agentId, note) => { if (agentId === crewSelectedAgentId) await crewSend(note); } });
   const crewAgents = crew.agents; const selectAgent = crew.setSelectedAgentId;
   const [search, setSearch] = useState(""); const [detailsOpen, setDetailsOpen] = useState(false); const [detailsMounted, setDetailsMounted] = useState(false); const [detailPanelWidth, setDetailPanelWidth] = useState(340); const [creatingAgentName, setCreatingAgentName] = useState<string>(); const [creatingAgentPhase, setCreatingAgentPhase] = useState<"creating" | "typing">("creating"); const [creatingAgentBaselineIds, setCreatingAgentBaselineIds] = useState<ReadonlySet<string>>(() => new Set()); const [composerFocusRequest, setComposerFocusRequest] = useState(0); const [settingsOpen, setSettingsOpen] = useState(false); const [paletteOpen, setPaletteOpen] = useState(false); const [editingAgent, setEditingAgent] = useState<Agent>(); const [deletingAgent, setDeletingAgent] = useState<Agent>();
   const agents = crew.agents.filter((agent) => `${agent.name} ${agent.role}`.toLowerCase().includes(search.toLowerCase()));
@@ -178,7 +181,7 @@ export function App() {
   if (!signedIn) return <><LoginPage status={authPending ? "pending" : "idle"} error={authError} allowConnectionSettings={import.meta.env.DEV} onSignIn={() => void signIn()} onSettings={() => setSettingsOpen(true)} />{import.meta.env.DEV && settingsOpen && <SettingsDialog mode="connection" onClose={() => setSettingsOpen(false)} />}</>;
   return <div className={`app-shell ${detailsOpen ? "details-open" : ""}`} style={{ "--detail-panel-width": `${detailPanelWidth}px` } as CSSProperties}>
     <AgentList agents={agents} selectedId={crew.selectedAgentId} search={search} creatingAgentName={creatingAgentName} creatingAgentPhase={creatingAgentPhase} creatingAgentBaselineIds={creatingAgentBaselineIds} signedIn={signedIn} userName={userName} onSearch={setSearch} onSelect={crew.setSelectedAgentId} onAction={handleAgentAction} onCreate={() => void createDefaultAgent()} onSettings={() => setSettingsOpen(true)} onSignIn={() => setSettingsOpen(true)} onLogout={() => void logout()} />
-    {crew.selectedAgent ? <Conversation agent={crew.selectedAgent} messages={crew.messages} activities={crew.activities} loading={crew.conversationLoading} focusRequest={composerFocusRequest} onSend={crew.sendMessage} onToggleDetails={() => setDetailsOpen((value) => !value)} /> : <AgentsLanding hasAgents={crew.agents.length > 0} />}
+    {crew.selectedAgent ? <Conversation agent={crew.selectedAgent} messages={crew.messages} activities={crew.activities} loading={crew.conversationLoading} focusRequest={composerFocusRequest} onSend={crew.sendMessage} onToggleDetails={() => setDetailsOpen((value) => !value)} rehearsals={shadow.rehearsals.filter((view) => view.agentId === crew.selectedAgent?.id)} onRehearse={shadow.available ? (text) => shadow.rehearse(crew.selectedAgent!, text) : undefined} onApproveRehearsal={(key) => void shadow.approve(key)} onRejectRehearsal={(key) => void shadow.reject(key)} onDismissRehearsal={shadow.dismiss} /> : <AgentsLanding hasAgents={crew.agents.length > 0} />}
     {detailsMounted && crew.selectedAgent && <DetailPanel open={detailsOpen} width={detailPanelWidth} onResize={setDetailPanelWidth} agentName={crew.selectedAgent.name} computer={crew.computer} approvals={crew.approvals} onApproval={crew.respondToApproval} onComputerAction={crew.openComputer} onClose={() => setDetailsOpen(false)} />}
     <ErrorToast message={crew.error || authError} onDismiss={dismissError} />
     {editingAgent && <EditAgentDialog agent={editingAgent} onClose={() => setEditingAgent(undefined)} onSave={(input) => crew.updateAgent(editingAgent.id, input)} />}

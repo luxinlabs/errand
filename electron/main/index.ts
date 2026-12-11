@@ -8,6 +8,7 @@ import type { AppSettings, CloudRequest, CloudStreamEvent, DeviceAuthorizationSt
 import { DEFAULT_RUNTA_API_URL, DEFAULT_RUNTA_DASHBOARD_URL, deviceAuthorizationRequest, deviceAuthorizationUrl, deviceTokenRequest, deviceTokenUrl, normalizeRuntaApiUrl, normalizeRuntaDashboardUrl } from "../../src/shared/runtaEndpoints";
 import { cloudRunEventsPath } from "../../src/shared/cloudStreamPath";
 import { isTrustedVncRenderer, VncOriginGrants, type VncOriginContext } from "./vncOrigin";
+import { registerShadowRun } from "./shadowRun";
 import { AGENT_LINK_SCHEMES, APP_DISPLAY_NAME, STORAGE_APPLICATION_NAME, agentIdFromDeepLink, nativeEnvironmentValue, storageDirectory } from "./appBranding";
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL ?? process.env.VITE_DEV_SERVER_URL;
@@ -132,6 +133,7 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 
 ipcMain.handle("desktop:version", () => app.getVersion());
+registerShadowRun(ipcMain, app.getAppPath());
 ipcMain.handle("desktop:openExternal", (_event, url: string) => {
   const parsed = new URL(url);
   if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error("Only HTTP(S) links are allowed");

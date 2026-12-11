@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { DesktopBridge } from "../../src/shared/desktop";
+import type { DesktopBridge, ShadowRunEvent } from "../../src/shared/desktop";
 
 let nextCloudSubscriptionId = 1;
 
@@ -27,6 +27,15 @@ const bridge: DesktopBridge = {
       ipcRenderer.on("cloud:stream:event", handler);
       ipcRenderer.send("cloud:stream:subscribe", { subscriptionId, path });
       return () => { ipcRenderer.removeListener("cloud:stream:event", handler); ipcRenderer.send("cloud:stream:unsubscribe", subscriptionId); };
+    },
+  },
+  shadowRun: {
+    rehearse: (input) => ipcRenderer.invoke("shadow:rehearse", input),
+    approve: (input) => ipcRenderer.invoke("shadow:approve", input),
+    reject: (input) => ipcRenderer.invoke("shadow:reject", input),
+    onEvent: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { jobId: string; event: ShadowRunEvent }) => listener(value.jobId, value.event);
+      ipcRenderer.on("shadow:event", handler); return () => ipcRenderer.removeListener("shadow:event", handler);
     },
   },
   attachments: { choose: () => ipcRenderer.invoke("attachments:choose"), addImage: (image) => ipcRenderer.invoke("attachments:addImage", image), read: (id) => ipcRenderer.invoke("attachments:read", id) },
