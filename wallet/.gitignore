@@ -2,3 +2,9 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+
+# Slide deck for the demo walkthrough: generated locally, not part of the product
+demo/
+
+# Duplicate live run; the committed evidence is runta_live_20261211T011241Z.json
+walletbench/results/runta_live_20261211T012144Z.json
