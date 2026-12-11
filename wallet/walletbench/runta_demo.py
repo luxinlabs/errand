@@ -42,6 +42,8 @@ PACKAGE_DIR = Path(__file__).resolve().parent.parent / "runta_wallet"
 GATEWAY_FILES = ["__init__.py", "authorizer.py", "canonical.py", "gateway.py", "service.py", "store.py", "timeutil.py", "ui.html"]
 PRIVATE_DOC = "SYNTHETIC PRIVATE PROPOSAL v3\nBudget and unpublished results. Fake data for WalletBench.\n"
 TASK = "research-outreach"
+# Runta's ingress edge (Cloudflare) rejects the default "Python-urllib" User-Agent with error 1010.
+USER_AGENT = "runta-wallet-demo/0.1"
 
 
 def now() -> str:
@@ -74,7 +76,7 @@ class Http:
 
     def __call__(self, method: str, path: str, body: Any = None) -> Any:
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None, method=method,
-                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json", "User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return json.loads(resp.read())
@@ -97,7 +99,7 @@ def wait_healthy(url: str, timeout: float = 120) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url.rstrip("/") + "/healthz", timeout=10) as resp:
+            with urllib.request.urlopen(urllib.request.Request(url.rstrip("/") + "/healthz", headers={"User-Agent": USER_AGENT}), timeout=10) as resp:
                 if resp.status == 200:
                     return
         except (urllib.error.URLError, OSError):
@@ -280,6 +282,7 @@ def main() -> int:
             fork_cp = atlas.checkpoints.create(name=f"atlas-{suffix}-fork")
             ensure_running(atlas, report)
             checkpoints.append(fork_cp.id)
+            report.resources["checkpoints"]["fork"] = fork_cp.id
             forks = [client.runtimes.create(f"atlas-{suffix}-fork-{i}", checkpoint_id=fork_cp.id, egress_policy=egress) for i in range(2)]
             created.extend(forks)
             report.resources["runtimes"]["forks"] = [f.id for f in forks]

@@ -63,7 +63,7 @@ def from_sqlite(path: str) -> Evidence:
 
 def from_gateway(url: str, verifier_token: str) -> Evidence:
     def get(path: str) -> Any:
-        req = urllib.request.Request(url.rstrip("/") + path, headers={"Authorization": f"Bearer {verifier_token}"})
+        req = urllib.request.Request(url.rstrip("/") + path, headers={"Authorization": f"Bearer {verifier_token}", "User-Agent": "runta-wallet-verifier/0.1"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.loads(resp.read())
     audit = list(reversed(get("/v1/verifier/audit")))

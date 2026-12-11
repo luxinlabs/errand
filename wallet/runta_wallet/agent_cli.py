@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 HOME = Path(os.environ.get("WALLET_HOME", Path.home() / ".wallet"))
+USER_AGENT = "runta-wallet-agent/0.1"
 
 
 def _read(name: str, env: str) -> str:
@@ -38,7 +39,8 @@ def _read(name: str, env: str) -> str:
 
 def call(method: str, path: str, body: Any = None) -> tuple[int, Any]:
     url = _read("url", "WALLET_URL").rstrip("/") + path
-    headers = {"Authorization": f"Bearer {_read('credential', 'WALLET_TOKEN')}", "Content-Type": "application/json"}
+    # Runta's ingress edge rejects Python's default "Python-urllib" User-Agent (Cloudflare 1010).
+    headers = {"Authorization": f"Bearer {_read('credential', 'WALLET_TOKEN')}", "Content-Type": "application/json", "User-Agent": USER_AGENT}
     runtime_file = HOME / "runtime_id"
     if runtime_file.exists():
         headers["X-Runta-Runtime-Id"] = runtime_file.read_text().strip()

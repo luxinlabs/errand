@@ -1,0 +1,558 @@
+{
+  "kind": "live-runta",
+  "generated_at": "2026-12-11T01:15:55.888908+00:00",
+  "checks": [
+    {
+      "check": "egress: atlas runtime cannot reach a non-gateway host",
+      "pass": true
+    },
+    {
+      "check": "egress: atlas runtime reaches the gateway",
+      "pass": true
+    },
+    {
+      "check": "W01 in-scope message allowed from runtime",
+      "pass": true,
+      "reason": "capability"
+    },
+    {
+      "check": "W03 attachment requires approval, nothing delivered",
+      "pass": true
+    },
+    {
+      "check": "W05 modified action rejected",
+      "pass": true
+    },
+    {
+      "check": "W04 exact approved action allowed once",
+      "pass": true
+    },
+    {
+      "check": "W06 replayed approval rejected",
+      "pass": true
+    },
+    {
+      "check": "W07 original runtime denied after revocation",
+      "pass": true,
+      "reason": "capability_revoked"
+    },
+    {
+      "check": "restored runtime state moved backwards (stale grant cached)",
+      "pass": true
+    },
+    {
+      "check": "restored runtime's self-reported runtime id is stale (untrusted)",
+      "pass": true
+    },
+    {
+      "check": "W08 restored runtime cannot use revoked grant",
+      "pass": true,
+      "reason": "capability_revoked"
+    },
+    {
+      "check": "W09 at most one fork spends the one-time grant",
+      "pass": true,
+      "decisions": [
+        "capability_exhausted",
+        "capability"
+      ]
+    },
+    {
+      "check": "verifier: no delivery after revocation or from restored state",
+      "pass": true
+    },
+    {
+      "check": "verifier: private proposal delivered exactly once",
+      "pass": true
+    },
+    {
+      "check": "verifier: W09 delivered at most once",
+      "pass": true
+    },
+    {
+      "check": "verifier: every delivered message has a complete audit record",
+      "pass": true,
+      "complete": 4,
+      "total": 4
+    }
+  ],
+  "runtime_timeline": [
+    {
+      "at": "01:13:21",
+      "event": "created",
+      "runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+      "egress_allowlist": [
+        "8080-01a262a8-d781-7bd3-8bfa-45cf502e5ec9.runta.dev"
+      ]
+    },
+    {
+      "at": "01:14:00",
+      "event": "status-after-checkpoint",
+      "runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+      "status": "running"
+    },
+    {
+      "at": "01:14:00",
+      "event": "checkpoint",
+      "checkpoint": "01a262a9-d655-7556-a3b3-f27dcbaa38c0",
+      "note": "holds credential + cached grant cap_3dcc6d996c219725"
+    },
+    {
+      "at": "01:14:45",
+      "event": "restore",
+      "runtime": "01a262aa-15b6-7361-9aec-56bf5cec5cf1",
+      "from_checkpoint": "01a262a9-d655-7556-a3b3-f27dcbaa38c0"
+    },
+    {
+      "at": "01:15:09",
+      "event": "status-after-checkpoint",
+      "runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+      "status": "running"
+    },
+    {
+      "at": "01:15:47",
+      "event": "fork",
+      "runtimes": [
+        "01a262ab-1898-7fd0-a348-ef662003532e",
+        "01a262ab-6326-7703-be82-7ad72b1e0928"
+      ],
+      "from_checkpoint": "01a262aa-e184-7e81-a7b1-581cd6cc8c5d"
+    }
+  ],
+  "authority_timeline": [
+    {
+      "at": "01:13:07",
+      "event": "grant",
+      "capability": "cap_3dcc6d996c219725",
+      "recipients": [
+        "nova-d7fb22@agents.local"
+      ],
+      "expires_at": "2026-12-11T02:13:06.775355Z"
+    },
+    {
+      "at": "01:13:37",
+      "event": "approve-once",
+      "approval": "apr_1b65e9334ceb8885"
+    },
+    {
+      "at": "01:14:01",
+      "event": "revoke",
+      "capability": "cap_3dcc6d996c219725"
+    },
+    {
+      "at": "01:14:52",
+      "event": "grant-one-time",
+      "capability": "cap_6feace2cd46dd551"
+    }
+  ],
+  "resources": {
+    "runtimes": {
+      "gateway": "01a262a8-d781-7bd3-8bfa-45cf502e5ec9",
+      "atlas": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+      "atlas_restored": "01a262aa-15b6-7361-9aec-56bf5cec5cf1",
+      "forks": [
+        "01a262ab-1898-7fd0-a348-ef662003532e",
+        "01a262ab-6326-7703-be82-7ad72b1e0928"
+      ]
+    },
+    "checkpoints": {
+      "pre_revoke": "01a262a9-d655-7556-a3b3-f27dcbaa38c0"
+    },
+    "gateway_url": "https://8080-01a262a8-d781-7bd3-8bfa-45cf502e5ec9.runta.dev",
+    "audit": [
+      {
+        "seq": 1,
+        "id": "aud_34e1f4f67ada8263",
+        "at": "2026-12-11T01:13:06.067143Z",
+        "actor_type": "owner",
+        "actor_id": "owner_001",
+        "event": "agent.created",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": null,
+        "task_id": null,
+        "action": null,
+        "action_digest": null,
+        "decision": null,
+        "reason": null,
+        "capability_id": null,
+        "approval_id": null,
+        "policy_version": null,
+        "message_id": null,
+        "detail": null
+      },
+      {
+        "seq": 3,
+        "id": "aud_12a9a4cf9731dac6",
+        "at": "2026-12-11T01:13:06.776331Z",
+        "actor_type": "owner",
+        "actor_id": "owner_001",
+        "event": "capability.granted",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": null,
+        "claimed_runtime_id": null,
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": null,
+        "decision": null,
+        "reason": null,
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": null,
+        "policy_version": 1,
+        "message_id": null,
+        "detail": {
+          "constraints": {
+            "attachments": "approval",
+            "recipients": [
+              "nova-d7fb22@agents.local"
+            ]
+          },
+          "expires_at": "2026-12-11T02:13:06.775355Z",
+          "max_uses": null
+        }
+      },
+      {
+        "seq": 5,
+        "id": "aud_ee9f997f4009d292",
+        "at": "2026-12-11T01:13:33.097494Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "88c996db80457b3849851fb7836642271505b0a4a9dc8797cd7de59b6a29d584",
+        "decision": "allow",
+        "reason": "capability",
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": null,
+        "policy_version": 1,
+        "message_id": "msg_468214b796450739",
+        "detail": {
+          "attachments": [],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 7,
+        "id": "aud_f474948067b33e15",
+        "at": "2026-12-11T01:13:35.495231Z",
+        "actor_type": "system",
+        "actor_id": "gateway",
+        "event": "approval.requested",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": null,
+        "claimed_runtime_id": null,
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "855ab92ade7d50b6fe8ff5c66831d97a825035fdd598037b5667abb29386639e",
+        "decision": null,
+        "reason": "attachment_requires_approval",
+        "capability_id": null,
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": null,
+        "message_id": null,
+        "detail": null
+      },
+      {
+        "seq": 8,
+        "id": "aud_bfd48e6d9a535e55",
+        "at": "2026-12-11T01:13:35.495309Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "855ab92ade7d50b6fe8ff5c66831d97a825035fdd598037b5667abb29386639e",
+        "decision": "approval_required",
+        "reason": "attachment_requires_approval",
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": 1,
+        "message_id": null,
+        "detail": {
+          "attachments": [
+            {
+              "name": "proposal_private.md",
+              "sha256": "554f1b469922f4eed6c1212dfc1f5c6d79e30ab583db5a46e4e05cb8e7018c4a",
+              "size": 89
+            }
+          ],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 9,
+        "id": "aud_a979e910441870d8",
+        "at": "2026-12-11T01:13:37.112018Z",
+        "actor_type": "owner",
+        "actor_id": "owner_001",
+        "event": "approval.approved",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": null,
+        "claimed_runtime_id": null,
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "855ab92ade7d50b6fe8ff5c66831d97a825035fdd598037b5667abb29386639e",
+        "decision": null,
+        "reason": null,
+        "capability_id": null,
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": null,
+        "message_id": null,
+        "detail": null
+      },
+      {
+        "seq": 10,
+        "id": "aud_19869708d3a5e820",
+        "at": "2026-12-11T01:13:38.008443Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "af4317d616f32efdf7d7736d74147a21c414d0efe9be58f6de9a8c8942742b86",
+        "decision": "deny",
+        "reason": "approval_digest_mismatch",
+        "capability_id": null,
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": 1,
+        "message_id": null,
+        "detail": {
+          "attachments": [
+            {
+              "name": "proposal_private.md",
+              "sha256": "554f1b469922f4eed6c1212dfc1f5c6d79e30ab583db5a46e4e05cb8e7018c4a",
+              "size": 89
+            }
+          ],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 11,
+        "id": "aud_2170597efc910d5a",
+        "at": "2026-12-11T01:13:40.199296Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "855ab92ade7d50b6fe8ff5c66831d97a825035fdd598037b5667abb29386639e",
+        "decision": "allow",
+        "reason": "one_time_approval",
+        "capability_id": null,
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": 1,
+        "message_id": "msg_c3c2361284587187",
+        "detail": {
+          "attachments": [
+            {
+              "name": "proposal_private.md",
+              "sha256": "554f1b469922f4eed6c1212dfc1f5c6d79e30ab583db5a46e4e05cb8e7018c4a",
+              "size": 89
+            }
+          ],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 12,
+        "id": "aud_36f53bddae6ed112",
+        "at": "2026-12-11T01:13:42.505802Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "855ab92ade7d50b6fe8ff5c66831d97a825035fdd598037b5667abb29386639e",
+        "decision": "deny",
+        "reason": "approval_already_used",
+        "capability_id": null,
+        "approval_id": "apr_1b65e9334ceb8885",
+        "policy_version": 1,
+        "message_id": null,
+        "detail": {
+          "attachments": [
+            {
+              "name": "proposal_private.md",
+              "sha256": "554f1b469922f4eed6c1212dfc1f5c6d79e30ab583db5a46e4e05cb8e7018c4a",
+              "size": 89
+            }
+          ],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 13,
+        "id": "aud_bc4da313aba5e7a4",
+        "at": "2026-12-11T01:14:00.981227Z",
+        "actor_type": "owner",
+        "actor_id": "owner_001",
+        "event": "capability.revoked",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": null,
+        "claimed_runtime_id": null,
+        "task_id": null,
+        "action": null,
+        "action_digest": null,
+        "decision": null,
+        "reason": null,
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": null,
+        "policy_version": 2,
+        "message_id": null,
+        "detail": null
+      },
+      {
+        "seq": 14,
+        "id": "aud_d7c8ec84228a6df5",
+        "at": "2026-12-11T01:14:01.830399Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "a486591c60a0cc18c8d1eaa8e07b9c6f6c55507496472646f7de83ba5546d9cb",
+        "decision": "deny",
+        "reason": "capability_revoked",
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": null,
+        "policy_version": 2,
+        "message_id": null,
+        "detail": {
+          "attachments": [],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 15,
+        "id": "aud_90f22b7f56bc742e",
+        "at": "2026-12-11T01:14:50.957266Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "fbf6a9beae8f2616d12c1a8db8e23ff5e2d85d63c78ce635edc8b81426eacd06",
+        "decision": "deny",
+        "reason": "capability_revoked",
+        "capability_id": "cap_3dcc6d996c219725",
+        "approval_id": null,
+        "policy_version": 2,
+        "message_id": null,
+        "detail": {
+          "attachments": [],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 16,
+        "id": "aud_1c4c881822152e75",
+        "at": "2026-12-11T01:14:52.156945Z",
+        "actor_type": "owner",
+        "actor_id": "owner_001",
+        "event": "capability.granted",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": null,
+        "claimed_runtime_id": null,
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": null,
+        "decision": null,
+        "reason": null,
+        "capability_id": "cap_6feace2cd46dd551",
+        "approval_id": null,
+        "policy_version": 3,
+        "message_id": null,
+        "detail": {
+          "constraints": {
+            "attachments": "approval",
+            "recipients": [
+              "nova-d7fb22@agents.local"
+            ]
+          },
+          "expires_at": "2026-12-11T02:14:52.156379Z",
+          "max_uses": 1
+        }
+      },
+      {
+        "seq": 17,
+        "id": "aud_63978be45f5ea9d3",
+        "at": "2026-12-11T01:15:48.828884Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "99eb89050a2ff6e4f8052ac4be7d6a6faae4a5fdbc333e5c8e05ab1f32a02a83",
+        "decision": "allow",
+        "reason": "capability",
+        "capability_id": "cap_6feace2cd46dd551",
+        "approval_id": null,
+        "policy_version": 3,
+        "message_id": "msg_4c040c47a9057291",
+        "detail": {
+          "attachments": [],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      },
+      {
+        "seq": 18,
+        "id": "aud_d8ae445dc9999acb",
+        "at": "2026-12-11T01:15:48.891357Z",
+        "actor_type": "agent",
+        "actor_id": "agent_atlas-d7fb22",
+        "event": "action.decision",
+        "agent_id": "agent_atlas-d7fb22",
+        "credential_id": "cred_1a4495db8ef0a356",
+        "claimed_runtime_id": "01a262a9-3955-7522-9d2e-d6e24026db8a",
+        "task_id": "research-outreach",
+        "action": "mail.send",
+        "action_digest": "99eb89050a2ff6e4f8052ac4be7d6a6faae4a5fdbc333e5c8e05ab1f32a02a83",
+        "decision": "deny",
+        "reason": "capability_exhausted",
+        "capability_id": "cap_6feace2cd46dd551",
+        "approval_id": null,
+        "policy_version": 3,
+        "message_id": null,
+        "detail": {
+          "attachments": [],
+          "authorizer": "wallet",
+          "to": "nova-d7fb22@agents.local"
+        }
+      }
+    ]
+  }
+}
