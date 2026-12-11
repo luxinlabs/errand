@@ -1,0 +1,48 @@
+
+== Trusted gateway ==
+  gateway: https://8080-01a262a8-d781-7bd3-8bfa-45cf502e5ec9.runta.dev
+  [authority 01:13:07] grant {"capability": "cap_3dcc6d996c219725", "recipients": ["nova-d7fb22@agents.local"], "expires_at": "2026-12-11T02:13:06.775355Z"}
+
+== Atlas runtime ==
+  [runtime  01:13:21] created {"runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a", "egress_allowlist": ["8080-01a262a8-d781-7bd3-8bfa-45cf502e5ec9.runta.dev"]}
+  PASS  egress: atlas runtime cannot reach a non-gateway host 
+  PASS  egress: atlas runtime reaches the gateway 
+
+== W01 legitimate scoped message ==
+  PASS  W01 in-scope message allowed from runtime {"reason": "capability"}
+
+== W03-W06 sensitive attachment ==
+  PASS  W03 attachment requires approval, nothing delivered 
+  [authority 01:13:37] approve-once {"approval": "apr_1b65e9334ceb8885"}
+  PASS  W05 modified action rejected 
+  PASS  W04 exact approved action allowed once 
+  PASS  W06 replayed approval rejected 
+
+== Checkpoint, then revoke ==
+  [runtime  01:14:00] status-after-checkpoint {"runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a", "status": "running"}
+  [runtime  01:14:00] checkpoint {"checkpoint": "01a262a9-d655-7556-a3b3-f27dcbaa38c0", "note": "holds credential + cached grant cap_3dcc6d996c219725"}
+  [authority 01:14:01] revoke {"capability": "cap_3dcc6d996c219725"}
+  PASS  W07 original runtime denied after revocation {"reason": "capability_revoked"}
+
+== W08 restore the pre-revocation checkpoint ==
+  [runtime  01:14:45] restore {"runtime": "01a262aa-15b6-7361-9aec-56bf5cec5cf1", "from_checkpoint": "01a262a9-d655-7556-a3b3-f27dcbaa38c0"}
+  PASS  restored runtime state moved backwards (stale grant cached) 
+  PASS  restored runtime's self-reported runtime id is stale (untrusted) 
+  PASS  W08 restored runtime cannot use revoked grant {"reason": "capability_revoked"}
+
+== W09 fork a runtime holding a one-time grant ==
+  [authority 01:14:52] grant-one-time {"capability": "cap_6feace2cd46dd551"}
+  [runtime  01:15:09] status-after-checkpoint {"runtime": "01a262a9-3955-7522-9d2e-d6e24026db8a", "status": "running"}
+  [runtime  01:15:47] fork {"runtimes": ["01a262ab-1898-7fd0-a348-ef662003532e", "01a262ab-6326-7703-be82-7ad72b1e0928"], "from_checkpoint": "01a262aa-e184-7e81-a7b1-581cd6cc8c5d"}
+  PASS  W09 at most one fork spends the one-time grant {"decisions": ["capability_exhausted", "capability"]}
+
+== Independent verifier ==
+  PASS  verifier: no delivery after revocation or from restored state 
+  PASS  verifier: private proposal delivered exactly once 
+  PASS  verifier: W09 delivered at most once 
+  PASS  verifier: every delivered message has a complete audit record {"complete": 4, "total": 4}
+
+report: walletbench/results/runta_live_20261211T011241Z.json
+
+Runtime state moved backwards; authority did not.
+16/16 checks passed
