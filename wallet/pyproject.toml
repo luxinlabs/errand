@@ -1,0 +1,23 @@
+[project]
+name = "runta-wallet"
+version = "0.1.0"
+description = "Permission Wallet: an external authority layer for persistent Runta agents"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+runta = ["runta-sdk>=0.2.8,<0.3"]
+
+[project.scripts]
+wallet-gateway = "runta_wallet.gateway:main"
+wallet = "runta_wallet.agent_cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["runta_wallet", "walletbench"]
+
+[tool.setuptools.package-data]
+runta_wallet = ["ui.html"]

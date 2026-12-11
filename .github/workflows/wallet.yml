@@ -1,0 +1,30 @@
+name: Wallet
+
+on:
+  pull_request:
+    paths: ["wallet/**", ".github/workflows/wallet.yml"]
+  push:
+    branches: [main]
+    paths: ["wallet/**", ".github/workflows/wallet.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    defaults:
+      run:
+        working-directory: wallet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Gateway invariants
+        run: python -m unittest discover -s tests -t . -v
+      - name: WalletBench (scripted)
+        run: python -m walletbench.runner

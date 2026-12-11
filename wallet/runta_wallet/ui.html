@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runta Wallet</title>
+<style>
+  :root {
+    --bg: #fafaf9; --surface: #ffffff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4;
+    --accent: #f07818; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --chip: #f5f5f4;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; color-scheme: light;
+  }
+  :root[data-theme="dark"] { --bg: #0c0a09; --surface: #1c1917; --text: #f5f5f4; --muted: #a8a29e; --line: #292524; --chip: #292524;
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); }
+  nav { display: flex; gap: 4px; padding: 0 16px; flex-wrap: wrap; }
+  nav button { background: none; border: 0; padding: 8px 10px; border-radius: 6px; color: var(--muted); cursor: pointer; font: inherit; }
+  nav button[aria-selected="true"] { color: var(--text); background: var(--chip); }
+  main { padding: 16px 20px 40px; max-width: 1100px; }
+  section { background: var(--surface); border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 0 0 1px var(--line); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr + tr td { border-top: 1px solid var(--line); } /* row separation in dense tables */
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--chip); font-size: 12px; }
+  .allow, .active, .approved, .consumed { color: var(--ok); } .deny, .revoked, .denied, .suspended { color: var(--bad); }
+  .approval_required, .pending, .expired, .capability_expired, .capability_exhausted { color: var(--warn); }
+  button.act { font: inherit; padding: 5px 10px; border-radius: 6px; border: 0; background: var(--chip); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  input, select, textarea { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  form.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; align-items: end; }
+  label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .card { padding: 12px 0; } .card + .card { border-top: 1px solid var(--line); }
+  .card pre { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 6px; margin: 8px 0; max-height: 240px; overflow: auto; }
+  .muted { color: var(--muted); } .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .scroll { overflow-x: auto; }
+  #login { max-width: 420px; margin: 12vh auto; }
+  #error { color: var(--bad); margin: 0 0 12px; } #error:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <section>
+    <h2>Owner sign-in</h2>
+    <p class="muted">Paste the owner token printed by the gateway. It stays in this tab's session storage and is never given to an agent runtime.</p>
+    <form id="login-form" class="row"><input id="token" type="password" placeholder="wot_…" style="flex:1" autocomplete="off"><button class="act primary">Continue</button></form>
+  </section>
+</div>
+<div id="app" hidden>
+  <header><h1>Runta Wallet</h1><span class="sub">Errand-compatible prototype · authority outside the runtime</span><span style="flex:1"></span>
+    <button class="act" id="theme">Dark</button><button class="act" id="refresh">Refresh</button><button class="act" id="logout">Sign out</button></header>
+  <nav role="tablist">
+    <button data-tab="wallet" aria-selected="true">Wallet</button><button data-tab="approvals">Approvals</button>
+    <button data-tab="mail">Mailbox</button><button data-tab="audit">Audit</button>
+  </nav>
+  <main>
+    <p id="error"></p>
+    <div data-panel="wallet">
+      <section><h2>Agents</h2><div class="scroll"><table id="agents"></table></div></section>
+      <section><h2>Grant a capability</h2>
+        <form id="grant" class="grid">
+          <label>Agent<select name="subject" required></select></label>
+          <label>Task<input name="task_id" value="research-outreach" required></label>
+          <label>Recipients (comma separated)<input name="recipients" placeholder="nova@agents.local" required></label>
+          <label>Attachments<select name="attachments"><option value="approval">Ask me</option><option value="deny">Never</option><option value="allow">Allow</option></select></label>
+          <label>Max uses<input name="max_uses" type="number" min="1" placeholder="unlimited"></label>
+          <label>Expires in (minutes)<input name="ttl" type="number" min="1" value="60"></label>
+          <button class="act primary">Grant</button>
+        </form>
+      </section>
+      <section><h2>Capabilities</h2><div class="scroll"><table id="caps"></table></div></section>
+    </div>
+    <div data-panel="approvals" hidden><section><h2>Approval queue</h2><div id="approvals"></div></section></div>
+    <div data-panel="mail" hidden><section><h2>Delivered messages</h2><div id="messages"></div></section></div>
+    <div data-panel="audit" hidden><section><h2>Authorization timeline</h2><div class="scroll"><table id="audit"></table></div></section></div>
+  </main>
+</div>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const time = (v) => v ? new Date(v).toLocaleString() : "—";
+let token = null;
+try { token = sessionStorage.getItem("wallet-owner-token"); } catch { /* storage unavailable */ }
+// Local demo convenience: #owner=<token> signs in once; the fragment never reaches the server and is cleared.
+const fragmentToken = new URLSearchParams(location.hash.slice(1)).get("owner");
+const fragmentTab = new URLSearchParams(location.hash.slice(1)).get("tab");
+if (fragmentToken) { token = fragmentToken; try { sessionStorage.setItem("wallet-owner-token", token); } catch {} history.replaceState(null, "", location.pathname); }
+// Light by default (Errand convention); the dark token set is opt-in.
+function applyTheme(theme) { document.documentElement.dataset.theme = theme; $("#theme").textContent = theme === "dark" ? "Light" : "Dark"; }
+try { applyTheme(localStorage.getItem("wallet-theme") === "dark" ? "dark" : "light"); } catch { applyTheme("light"); }
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 403) { signOut(); throw new Error("Owner token rejected"); }
+  if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+  return data;
+}
+function signOut() { token = null; try { sessionStorage.removeItem("wallet-owner-token"); } catch {} show(); }
+function show() { $("#login").hidden = !!token; $("#app").hidden = !token; if (token) load(); }
+const fail = (e) => { $("#error").textContent = e.message; };
+
+async function load() {
+  $("#error").textContent = "";
+  try {
+    const [agents, caps, approvals, messages, audit] = await Promise.all([
+      api("GET", "/v1/owner/agents"), api("GET", "/v1/owner/capabilities"), api("GET", "/v1/owner/approvals"),
+      api("GET", "/v1/owner/messages"), api("GET", "/v1/owner/audit")]);
+    renderAgents(agents); renderCaps(caps); renderApprovals(approvals); renderMessages(messages); renderAudit(audit);
+    const pending = approvals.filter((a) => a.status === "pending").length;
+    document.querySelector('[data-tab="approvals"]').textContent = pending ? `Approvals (${pending})` : "Approvals";
+  } catch (e) { fail(e); }
+}
+
+function renderAgents(agents) {
+  $("#agents").innerHTML = "<tr><th>Agent</th><th>Address</th><th>Status</th><th>Policy v.</th><th></th></tr>" + agents.map((a) =>
+    `<tr><td>${esc(a.name)}</td><td class="mono">${esc(a.address)}</td><td class="${esc(a.status)}">${esc(a.status)}</td><td>${esc(a.policy_version)}</td>
+     <td class="row"><button class="act ${a.status === "active" ? "danger" : ""}" data-status="${esc(a.id)}" data-to="${a.status === "active" ? "suspended" : "active"}">${a.status === "active" ? "Suspend" : "Resume"}</button>
+     <button class="act" data-rotate="${esc(a.id)}">Rotate credential</button></td></tr>`).join("");
+  $("#grant select[name=subject]").innerHTML = agents.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+}
+function renderCaps(caps) {
+  if (!caps.length) { $("#caps").innerHTML = '<tr><td class="empty">No capabilities yet.</td></tr>'; return; }
+  $("#caps").innerHTML = "<tr><th>Capability</th><th>Agent</th><th>Scope</th><th>Uses</th><th>Expires</th><th>Status</th><th></th></tr>" + caps.slice().reverse().map((c) =>
+    `<tr><td class="mono">${esc(c.id)}${c.parent_id ? `<br><span class="muted">from ${esc(c.parent_id)}</span>` : ""}</td><td>${esc(c.subject)}</td>
+     <td><code>${esc(c.action)}</code> → ${c.constraints.recipients.map(esc).join(", ")}<br><span class="muted">task ${esc(c.task_id)} · attachments: ${esc(c.constraints.attachments)}</span></td>
+     <td>${esc(c.uses)}${c.max_uses ? ` / ${esc(c.max_uses)}` : ""}</td><td>${time(c.expires_at)}</td>
+     <td class="${esc(c.effective_status)}">${esc(c.effective_status.replace("capability_", ""))}</td>
+     <td>${c.status === "active" ? `<button class="act danger" data-revoke="${esc(c.id)}">Revoke</button>` : ""}</td></tr>`).join("");
+}
+function renderApprovals(list) {
+  if (!list.length) { $("#approvals").innerHTML = '<p class="empty">Nothing waiting for you.</p>'; return; }
+  $("#approvals").innerHTML = list.map((a) => `<div class="card">
+    <div class="row"><strong>${esc(a.agent_id)}</strong><span class="chip">${esc(a.action)}</span><span class="${esc(a.status)}">${esc(a.status)}</span><span class="muted">${time(a.created_at)} · ${esc(a.reason)}</span></div>
+    <p>To <span class="mono">${esc(a.summary.to)}</span> · subject “${esc(a.summary.subject)}”</p>
+    <pre>${esc(a.summary.body)}</pre>
+    ${a.summary.attachments.length ? `<p>Attachments: ${a.summary.attachments.map((f) => `<span class="mono">${esc(f.name)}</span> <span class="muted">(${esc(f.size)} B, sha256 ${esc(f.sha256.slice(0, 12))}…)</span>`).join(", ")}</p>` : ""}
+    <p class="muted mono">digest ${esc(a.action_digest)}</p>
+    ${a.status === "pending" ? `<div class="row"><button class="act primary" data-approve="${esc(a.id)}">Approve this exact action once</button><button class="act danger" data-deny="${esc(a.id)}">Deny</button></div>` : ""}
+  </div>`).join("");
+}
+function renderMessages(list) {
+  if (!list.length) { $("#messages").innerHTML = '<p class="empty">No messages delivered.</p>'; return; }
+  $("#messages").innerHTML = list.slice().reverse().map((m) => `<div class="card">
+    <div class="row"><span class="mono">${esc(m.sender)}</span>→<span class="mono">${esc(m.recipient)}</span><span class="muted">${time(m.created_at)}</span></div>
+    <p><strong>${esc(m.subject)}</strong></p><pre>${esc(m.body)}</pre>
+    ${m.attachments.length ? `<p>Attachments: ${m.attachments.map((f) => `<span class="mono">${esc(f.name)}</span>`).join(", ")}</p>` : ""}
+    <p class="muted mono">${esc(m.id)} · audit ${esc(m.audit_id)}</p></div>`).join("");
+}
+function renderAudit(list) {
+  $("#audit").innerHTML = "<tr><th>When</th><th>Event</th><th>Agent</th><th>Decision</th><th>Reason</th><th>Refs</th></tr>" + list.map((e) =>
+    `<tr><td>${time(e.at)}</td><td>${esc(e.event)}</td><td>${esc(e.agent_id)}</td><td class="${esc(e.decision)}">${esc(e.decision)}</td><td>${esc(e.reason)}</td>
+     <td class="mono">${[e.capability_id, e.approval_id, e.message_id, e.policy_version != null ? `policy v${e.policy_version}` : null, e.claimed_runtime_id ? `claimed runtime ${e.claimed_runtime_id.slice(0, 8)}…` : null].filter(Boolean).map(esc).join("<br>")}</td></tr>`).join("");
+}
+
+document.addEventListener("click", async (event) => {
+  const t = event.target.closest("button"); if (!t) return;
+  try {
+    if (t.dataset.tab) {
+      document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b === t)));
+      document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== t.dataset.tab; });
+      try { sessionStorage.setItem("wallet-tab", t.dataset.tab); } catch {}
+      return;
+    }
+    if (t.dataset.revoke) await api("POST", `/v1/owner/capabilities/${t.dataset.revoke}/revoke`, {});
+    else if (t.dataset.approve) await api("POST", `/v1/owner/approvals/${t.dataset.approve}`, { decision: "approve" });
+    else if (t.dataset.deny) await api("POST", `/v1/owner/approvals/${t.dataset.deny}`, { decision: "deny" });
+    else if (t.dataset.status) await api("POST", `/v1/owner/agents/${t.dataset.status}/status`, { status: t.dataset.to });
+    else if (t.dataset.rotate) {
+      if (!confirm("Revoke every credential this agent holds and issue a new one?")) return;
+      const cred = await api("POST", `/v1/owner/agents/${t.dataset.rotate}/rotate`, { label: "owner-ui" });
+      prompt("New runtime credential (shown once). Place it in the agent's runtime:", cred.token);
+    } else if (t.id === "theme") { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; applyTheme(next); try { localStorage.setItem("wallet-theme", next); } catch {} return; }
+    else if (t.id === "refresh") { /* fall through to load */ }
+    else if (t.id === "logout") { signOut(); return; }
+    else return;
+    await load();
+  } catch (e) { fail(e); }
+});
+$("#grant").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  const body = { subject: f.get("subject"), task_id: f.get("task_id"), action: "mail.send",
+    constraints: { recipients: String(f.get("recipients")).split(",").map((s) => s.trim()).filter(Boolean), attachments: f.get("attachments") } };
+  if (f.get("max_uses")) body.max_uses = Number(f.get("max_uses"));
+  if (f.get("ttl")) body.ttl_seconds = Number(f.get("ttl")) * 60;
+  try { await api("POST", "/v1/owner/capabilities", body); await load(); } catch (e) { fail(e); }
+});
+$("#login-form").addEventListener("submit", (event) => {
+  event.preventDefault(); token = $("#token").value.trim();
+  try { sessionStorage.setItem("wallet-owner-token", token); } catch {}
+  show();
+});
+let initialTab = fragmentTab; try { initialTab = initialTab || sessionStorage.getItem("wallet-tab"); } catch {}
+if (initialTab) document.querySelector(`nav [data-tab="${CSS.escape(initialTab)}"]`)?.click();
+setInterval(() => { if (token && document.visibilityState === "visible") load(); }, 5000);
+show();
+</script>
+</body>
+</html>
