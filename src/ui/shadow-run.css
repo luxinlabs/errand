@@ -42,4 +42,18 @@
 .rehearse-toggle:hover{background:var(--interactive-hover);color:var(--text)}
 .rehearse-toggle[aria-pressed="true"]{border-color:color-mix(in srgb,var(--primary) 50%,var(--border));background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--text)}
 .composer-tools{display:flex;align-items:center}
+.shadow-banner{display:flex;align-items:flex-start;gap:9px;margin:0 14px 12px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--red) 35%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--red) 7%,var(--surface));color:var(--red)}
+.shadow-banner div{display:grid;gap:3px}.shadow-banner strong{font-weight:600}.shadow-banner span{color:var(--text);font-size:12px}
+.shadow-effect.risk-high{border-color:color-mix(in srgb,var(--red) 45%,var(--border));box-shadow:inset 3px 0 0 var(--red)}
+.shadow-effect.risk-medium{box-shadow:inset 3px 0 0 var(--amber)}
+.shadow-flag{flex:none;padding:1px 7px;border-radius:999px;font-family:var(--font-sans);font-size:10.5px;font-weight:600}
+.shadow-flag.high{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.shadow-flag.medium{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.shadow-flag.new{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.shadow-risks{display:grid;gap:5px;margin:0 0 9px;padding:0;list-style:none}
+.shadow-risks li{display:grid;gap:2px;padding:6px 9px;border-left:3px solid var(--blue);border-radius:6px;background:var(--bg);font-size:12px}
+.shadow-risks li.high{border-left-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--surface))}.shadow-risks li.medium{border-left-color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,var(--surface))}
+.shadow-risk-label code{margin-left:6px;font-size:11px}.shadow-risk-where{color:var(--muted);font-family:var(--font-mono);font-size:10.5px;overflow-wrap:anywhere}
+.shadow-compare>div:first-child .shadow-risks{margin-top:8px}
+.shadow-actions .shadow-risky{border-color:var(--red)!important;color:var(--red)!important}.shadow-actions .shadow-risky:not(:disabled):hover{background:color-mix(in srgb,var(--red) 9%,var(--surface))!important}
 @media (max-width:900px){.shadow-compare,.shadow-progress{grid-template-columns:1fr}}

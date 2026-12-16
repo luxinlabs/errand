@@ -10,18 +10,30 @@ export interface DeviceAuthorizationStart { verificationUrl: string; userCode: s
 export type DeviceAuthorizationStatus = "idle" | "pending" | "authorized" | "denied" | "expired" | "error";
 
 export type ShadowRunStep = "preflight" | "checkpoint" | "fork" | "fence" | "recorder" | "wake" | "rehearse" | "collect" | "cleanup" | "deliver";
+export type ShadowRiskLevel = "high" | "medium" | "low";
+/** A finding from Shadow Run's risk detectors (secrets, raw credentials, financial data, …). */
+export interface ShadowRisk { level: ShadowRiskLevel; kind: string; label: string; where: string; evidence?: string }
 export interface ShadowEffectSummary {
   method: string; url: string; host: string; headers: Array<[string, string]>;
   body: { content_type: string; bytes: number; sha256: string; text?: string; json?: unknown; binary?: boolean };
+  risks?: ShadowRisk[];
 }
+/** Shadow Run's stored state, derived from its decision and delivery records. */
+export type ShadowState = "awaiting_approval" | "delivering" | "delivered" | "rejected" | "failed";
+export interface ShadowDeliveryReceipt { method: string; url: string; status: number | null; reason?: string; error?: string; response_preview?: string }
 export interface ShadowRehearsal {
   id: string; runtime: string; prompt: string; status: string; digest: string; created_at: number;
+  /** A rehearsal in a forked computer, or one exact request an agent proposed (no fork). */
+  kind?: "rehearsal" | "proposal";
   agent: { says: string; run_status?: string; error?: string | null; model?: string };
   summary: ShadowEffectSummary[];
-  shadow: { runtime: string; checkpoint: string; passthrough: string[] };
+  shadow: { runtime: string; checkpoint: string; passthrough: string[] } | null;
   timings: Record<string, number>;
+  /** Test scenario: files were staged only inside the shadow, so it is never offered for delivery here. */
+  staged?: boolean;
+  state?: ShadowState; risk?: ShadowRiskLevel | null; agent_risks?: ShadowRisk[]; receipts?: ShadowDeliveryReceipt[] | null;
 }
-export interface ShadowDeliveryReceipt { method: string; url: string; status: number | null; reason?: string; error?: string; response_preview?: string }
+export interface ShadowRunList { rehearsals: ShadowRehearsal[]; delivered_hosts: string[] }
 export type ShadowRunEvent =
   | { type: "rehearsal_started"; id: string; runtime: string; shadow: string }
   | { type: "step"; step: ShadowRunStep; state: "running" | "done" | "failed"; seconds?: number; error?: string; at?: number }
@@ -37,6 +49,8 @@ export interface ShadowRunBridge {
   rehearse(input: { runtimeId: string; prompt: string }): Promise<{ jobId: string }>;
   approve(input: { rehearsalId: string; digest: string }): Promise<{ jobId: string }>;
   reject(input: { rehearsalId: string }): Promise<{ jobId: string }>;
+  /** Rehearsals and proposals stored by Shadow Run that deliver from this runtime. */
+  list(input: { runtimeId: string }): Promise<ShadowRunList>;
   onEvent(listener: (jobId: string, event: ShadowRunEvent) => void): () => void;
 }
 

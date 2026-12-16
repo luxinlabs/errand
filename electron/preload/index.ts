@@ -33,6 +33,7 @@ const bridge: DesktopBridge = {
     rehearse: (input) => ipcRenderer.invoke("shadow:rehearse", input),
     approve: (input) => ipcRenderer.invoke("shadow:approve", input),
     reject: (input) => ipcRenderer.invoke("shadow:reject", input),
+    list: (input) => ipcRenderer.invoke("shadow:list", input),
     onEvent: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, value: { jobId: string; event: ShadowRunEvent }) => listener(value.jobId, value.event);
       ipcRenderer.on("shadow:event", handler); return () => ipcRenderer.removeListener("shadow:event", handler);

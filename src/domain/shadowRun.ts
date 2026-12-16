@@ -1,4 +1,4 @@
-import type { ShadowDeliveryReceipt, ShadowRehearsal, ShadowRunEvent, ShadowRunStep } from "@/shared/desktop";
+import type { ShadowDeliveryReceipt, ShadowRehearsal, ShadowRisk, ShadowRunEvent, ShadowRunStep, ShadowState } from "@/shared/desktop";
 
 export type RehearsalPhase = "rehearsing" | "ready" | "failed" | "delivering" | "delivered" | "rejecting" | "rejected";
 export interface StepState { state: "running" | "done" | "failed"; seconds?: number; error?: string }
@@ -47,7 +47,70 @@ export function applyShadowEvent(view: RehearsalView, event: ShadowRunEvent): Re
   }
 }
 
+const PHASE_OF_STATE: Record<ShadowState, RehearsalPhase> = {
+  awaiting_approval: "ready", delivering: "delivering", delivered: "delivered", rejected: "rejected", failed: "failed",
+};
+
+/** A card for a record Shadow Run already holds: a rehearsal from an earlier window, or a proposal from another agent. */
+export function fromStored(agentId: string, rehearsal: ShadowRehearsal): RehearsalView {
+  return {
+    key: rehearsal.id, agentId, id: rehearsal.id, prompt: rehearsal.prompt, rehearsal, receipts: rehearsal.receipts ?? undefined,
+    startedAt: new Date(rehearsal.created_at * 1000).toISOString(), phase: PHASE_OF_STATE[rehearsal.state ?? "awaiting_approval"],
+    steps: {}, tools: [], warnings: [],
+  };
+}
+
+const IN_FLIGHT: ReadonlySet<RehearsalPhase> = new Set(["rehearsing", "delivering", "rejecting"]);
+
+/**
+ * Reconcile this window's cards with Shadow Run's store. The store is the record:
+ * a decision made in the owner app (or another window) updates the card here.
+ * Records still waiting for a decision are added if they are recent and not
+ * test scenarios; finished ones only if this window already shows them, so old
+ * history does not flood the chat. Shadow Run's own app lists everything.
+ */
+export const PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function mergeStored(current: RehearsalView[], agentId: string, stored: ShadowRehearsal[], now: number = Date.now()): RehearsalView[] {
+  const byId = new Map(stored.map((rehearsal) => [rehearsal.id, rehearsal]));
+  const shown = new Set(current.map((view) => view.id).filter(Boolean));
+  const merged = current.map((view) => {
+    const record = view.id ? byId.get(view.id) : undefined;
+    if (!record || view.agentId !== agentId || IN_FLIGHT.has(view.phase)) return view;
+    const next = fromStored(agentId, record);
+    if (next.phase === view.phase && view.rehearsal?.state === record.state) return view;
+    return { ...view, rehearsal: record, phase: next.phase, receipts: next.receipts ?? view.receipts };
+  });
+  const added = stored
+    .filter((rehearsal) => !shown.has(rehearsal.id) && !rehearsal.staged && now - rehearsal.created_at * 1000 < PENDING_MAX_AGE_MS
+      && (rehearsal.state === "awaiting_approval" || rehearsal.state === "delivering"))
+    .sort((a, b) => a.created_at - b.created_at)
+    .map((rehearsal) => fromStored(agentId, rehearsal));
+  return added.length || merged.some((view, i) => view !== current[i]) ? [...merged, ...added] : current;
+}
+
+export interface RiskFinding extends ShadowRisk { host: string }
+
+/** Every finding on the record, each with the host its data would go to ("" for the agent's own message). */
+export function riskFindings(rehearsal: ShadowRehearsal | undefined): RiskFinding[] {
+  if (!rehearsal) return [];
+  return [
+    ...rehearsal.summary.flatMap((effect) => (effect.risks ?? []).map((risk) => ({ ...risk, host: effect.host }))),
+    ...(rehearsal.agent_risks ?? []).map((risk) => ({ ...risk, host: "" })),
+  ];
+}
+
+/** Hosts in this record that have never received a delivery through Shadow Run. */
+export function newHosts(rehearsal: ShadowRehearsal | undefined, deliveredHosts: readonly string[] | undefined): Set<string> {
+  if (!rehearsal || !deliveredHosts) return new Set();
+  const known = new Set(deliveredHosts);
+  return new Set(rehearsal.summary.map((effect) => effect.host).filter((host) => !known.has(host)));
+}
+
 export const shortDigest = (digest: string) => `${digest.slice(0, 8)}…${digest.slice(-4)}`;
+
+/** Whether the agent should get a delivery note: only for its own rehearsals, not for requests another agent proposed. */
+export const needsDeliveryNote = (view: RehearsalView) => view.rehearsal?.kind !== "proposal";
 
 /** A record-only note for the real agent, so its history matches what was delivered. */
 export function deliveryNote(view: RehearsalView): string {

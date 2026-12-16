@@ -40,6 +40,38 @@ describe("RehearsalCard", () => {
   });
 });
 
+const risky = applyShadowEvent(newRehearsal("agent-1", "Run the payroll script", "k2"), {
+  type: "rehearsal",
+  rehearsal: {
+    ...ready.rehearsal!, id: "rh_bbbbbbbbbbbb", state: "awaiting_approval", risk: "high",
+    summary: [
+      ready.rehearsal!.summary[0],
+      { ...ready.rehearsal!.summary[1], risks: [{ level: "high", kind: "stripe_key", label: "Stripe secret key in the request, hidden in encoded data", where: "body data (base64-decoded)", evidence: "sk_liv…9f3a" }] },
+    ],
+  },
+});
+
+describe("RehearsalCard risk flags", () => {
+  it("names where high-risk data would go and needs a second click to approve", async () => {
+    const onApprove = vi.fn(); const user = userEvent.setup();
+    render(<RehearsalCard view={risky} agentName="Atlas" deliveredHosts={["api.mail.example"]} onApprove={onApprove} onReject={vi.fn()} onDismiss={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("1 high-risk finding going to collector.evil.example");
+    expect(screen.getByText("sk_liv…9f3a")).toBeInTheDocument();
+    expect(screen.getAllByText("new host")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Approve anyway (1 high risk)" }));
+    expect(onApprove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm: send with 1 high-risk finding" }));
+    expect(onApprove).toHaveBeenCalledOnce();
+  });
+
+  it("labels a request proposed by another agent", () => {
+    const proposal = { ...ready, rehearsal: { ...ready.rehearsal!, kind: "proposal" as const, shadow: null, agent: { says: "Post the release note.", model: "mcp-agent" } } };
+    render(<RehearsalCard view={proposal} agentName="Atlas" onApprove={vi.fn()} onReject={vi.fn()} onDismiss={vi.fn()} />);
+    expect(screen.getByText("Proposed request")).toBeInTheDocument();
+    expect(screen.getByText(/Why mcp-agent wants to send it/)).toBeInTheDocument();
+  });
+});
+
 describe("Conversation rehearse mode", () => {
   it("routes the prompt to the rehearsal instead of the real agent", async () => {
     const onSend = vi.fn(async () => undefined); const onRehearse = vi.fn(async () => undefined); const user = userEvent.setup();
