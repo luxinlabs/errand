@@ -25,7 +25,7 @@ function mergeVisualMessage(canonical: Message, visual?: Message): Message {
 interface AgentSnapshot { messages: Message[]; approvals: ApprovalRequest[]; computer?: CloudComputer; cachedAt: number }
 const SNAPSHOT_TTL_MS = 60_000;
 const AGENT_FALLBACK_REFRESH_MS = 30_000;
-const isTransientGatewayError = (message?: string) => /^Cloud Agents request failed \((?:502|503|504)\)$/.test(message ?? "");
+const isTransientGatewayError = (message?: string) => /^Cloud Agents request failed \((?:502|503|504)\)(?::|\s|$)/.test(message ?? "");
 const OPTIMISTIC_USER_PREFIX = "optimistic-user:";
 const OPTIMISTIC_AGENT_PREFIX = "optimistic-agent:";
 

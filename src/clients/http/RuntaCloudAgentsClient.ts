@@ -71,6 +71,15 @@ function toolResultText(value: unknown): string | undefined {
   const text = content.flatMap((part) => part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string" ? [(part as { text: string }).text] : []).join("\n").trim();
   return text || undefined;
 }
+/** The server's own reason and request id, so a failure can be traced in Runta's logs. */
+function failureDetail(body: unknown): string {
+  if (!body || typeof body !== "object") return "";
+  const { error, request_id: requestId } = body as { error?: { message?: unknown }; request_id?: unknown };
+  const message = typeof error?.message === "string" ? error.message.trim() : "";
+  const id = typeof requestId === "string" ? requestId.trim() : "";
+  return `${message ? `: ${message}` : ""}${id ? ` (request ${id})` : ""}`;
+}
+
 function runMessages(run: RuntaRun, id: string, replyError?: string): Message[] {
   const createdAt = run.created_at ?? new Date().toISOString();
   const updatedAt = run.updated_at ?? createdAt;
@@ -145,7 +154,7 @@ export class RuntaCloudAgentsClient implements CloudAgentsClient {
     if (response.status === 401) throw new CrewError("unauthorized", "Authentication is required");
     if (response.status === 404) throw new CrewError("not_found", "Resource not found");
     if (response.status === 409) throw new CrewError("conflict", "Cloud Agent is completing a lifecycle operation", true);
-    if (response.status < 200 || response.status >= 300) throw new CrewError("unknown", `Cloud Agents request failed (${response.status})`, response.status >= 500);
+    if (response.status < 200 || response.status >= 300) throw new CrewError("unknown", `Cloud Agents request failed (${response.status})${failureDetail(response.body)}`, response.status >= 500);
     return response.body as T;
   }
 

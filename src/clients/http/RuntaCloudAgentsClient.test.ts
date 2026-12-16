@@ -20,6 +20,13 @@ describe("RuntaCloudAgentsClient", () => {
     await expect(new RuntaCloudAgentsClient().listAgents()).rejects.toMatchObject({ code: "unauthorized", message: "Authentication is required" });
   });
 
+  it("keeps the server's reason and request id in request failures", async () => {
+    window.runtaCrew = { cloud: { request: async () => ({ status: 422, body: { error: { code: "invalid_state", message: "run is still active" }, request_id: "req-1" } }), subscribe: () => () => undefined } } as unknown as DesktopBridge;
+    await expect(new RuntaCloudAgentsClient().listAgents()).rejects.toMatchObject({ code: "unknown", message: "Cloud Agents request failed (422): run is still active (request req-1)" });
+    window.runtaCrew = { cloud: { request: async () => ({ status: 503, body: "upstream unavailable" }), subscribe: () => () => undefined } } as unknown as DesktopBridge;
+    await expect(new RuntaCloudAgentsClient().listAgents()).rejects.toMatchObject({ message: "Cloud Agents request failed (503)", retryable: true });
+  });
+
   it("uses neutral cloud availability copy for transport failures", async () => {
     window.runtaCrew = { cloud: { request: async () => { throw new Error("fetch failed"); }, subscribe: () => () => undefined } } as unknown as DesktopBridge;
     await expect(new RuntaCloudAgentsClient().listAgents()).rejects.toMatchObject({ code: "network", message: "Cloud agents are unavailable" });
